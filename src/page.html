@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Email Sementara</title>
+<style>
+  :root {
+    --page: #e6ebf5; --panel: #ffffff; --text: #1a2250; --muted: #56608c; --line: #c5cee4;
+    --paper: #f7b8c6; --ink: #1a2250; --red: #b3203a;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --page: #141a38; --panel: #1e2650; --text: #e9edfb; --muted: #a6b0da; --line: #3a457c; --red: #ff98a8; }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--page); color: var(--text); }
+  main { max-width: 46rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+  h1 { font-size: 1rem; margin: 0 0 1rem; }
+  h2 { font-size: 1.25rem; margin: 2.5rem 0 .75rem; }
+  button, input, select { font: inherit; min-height: 2.75rem; border-radius: 4px; }
+  button { cursor: pointer; font-weight: 600; padding: 0 1rem; border: 1px solid currentColor; background: none; color: inherit; }
+  button:disabled { opacity: .55; cursor: default; }
+  :focus-visible { outline: 3px solid #4c66ff; outline-offset: 2px; }
+
+  /* Karcis: badan berisi alamat, sobekan berisi masa berlaku */
+  .ticket { display: grid; grid-template-columns: 1fr 11rem; color: var(--ink); }
+  .ticket > div { background: var(--paper); padding: 1.5rem; }
+  .stub { position: relative; border-left: 2px dashed var(--ink); }
+  .stub::before, .stub::after { content: ""; position: absolute; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: var(--page); translate: -50% -50%; left: -1px; top: 0; }
+  .stub::after { top: 100%; }
+  .ticket p { margin: 0; }
+  #address { font-size: clamp(1.35rem, 5.2vw, 2rem); font-weight: 800; line-height: 1.2; letter-spacing: -.01em; overflow-wrap: anywhere; margin: .15rem 0 1.25rem; user-select: all; }
+  #time { font-size: 2rem; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+  #copy { background: var(--ink); color: #fff; border-color: var(--ink); min-width: 8.5rem; }
+
+  form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: 1.25rem; }
+  form label { flex-basis: 100%; font-weight: 600; }
+  input, select { border: 1px solid var(--muted); background: var(--panel); color: inherit; padding: 0 .75rem; min-width: 0; }
+  input { flex: 1 1 10rem; } select { flex: 0 1 auto; max-width: 100%; }
+  #error { color: var(--red); font-weight: 600; margin: .75rem 0 0; }
+
+  #list { list-style: none; margin: 0; padding: 0; background: var(--panel); border: 1px solid var(--line); }
+  #list li + li { border-top: 1px solid var(--line); }
+  #list button { display: grid; grid-template-columns: 1fr auto; gap: 0 1rem; width: 100%; padding: .8rem 1rem; border: 0; border-radius: 0; text-align: left; font-weight: 400; }
+  #list button:hover { background: var(--page); }
+  #list strong { grid-column: 1 / -1; }
+  #list strong, #list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #list span, #list time, .meta { color: var(--muted); }
+  #empty { background: var(--panel); border: 1px dashed var(--muted); padding: 1.5rem 1rem; margin: 0; }
+
+  dialog { width: min(52rem, 100vw); max-width: none; height: min(48rem, 100dvh); max-height: none; padding: 0; border: 0; background: var(--panel); color: var(--text); }
+  dialog[open] { display: flex; flex-direction: column; }
+  dialog::backdrop { background: rgb(10 14 40 / .6); }
+  dialog header { padding: 1rem; border-bottom: 1px solid var(--line); }
+  dialog h2 { margin: 1rem 0 .25rem; overflow-wrap: anywhere; }
+  .meta { margin: 0; overflow-wrap: anywhere; }
+  #delete { color: var(--red); }
+  iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+  #text { flex: 1; margin: 0; padding: 1rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+
+  @media (max-width: 36rem) {
+    .ticket { grid-template-columns: 1fr; }
+    .ticket > div { padding: 1.25rem; }
+    .stub { border-left: 0; border-top: 2px dashed var(--ink); }
+    .stub::before, .stub::after { left: 0; top: -1px; }
+    .stub::after { left: 100%; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Email Sementara</h1>
+
+  <section class="ticket" aria-label="Alamat kamu">
+    <div class="body">
+      <p>Alamat kamu</p>
+      <p id="address" aria-live="polite">Menyiapkan…</p>
+      <div class="actions">
+        <button id="copy" disabled>Salin alamat</button>
+        <button id="random">Ganti alamat</button>
+      </div>
+    </div>
+    <div class="stub">
+      <p>Berlaku sampai</p>
+      <p id="time">--.--</p>
+      <p id="date"></p>
+    </div>
+  </section>
+
+  <form id="custom">
+    <label for="name">Mau nama sendiri?</label>
+    <input id="name" name="name" placeholder="nama.kamu" minlength="3" maxlength="30" required autocomplete="off" autocapitalize="none" spellcheck="false">
+    <select name="domain" aria-label="Domain">{{DOMAINS}}</select>
+    <button>Pakai nama ini</button>
+  </form>
+  <p id="error" role="alert" hidden></p>
+
+  <h2>Kotak masuk</h2>
+  <p id="empty">Belum ada email. Kirim atau daftar memakai alamat di atas, lalu tunggu: email baru muncul sendiri di sini.</p>
+  <ul id="list" hidden></ul>
+</main>
+
+<dialog id="reader" aria-labelledby="subject">
+  <header>
+    <div class="actions">
+      <button id="close">Tutup</button>
+      <button id="delete">Hapus email</button>
+    </div>
+    <h2 id="subject"></h2>
+    <p class="meta" id="sender"></p>
+    <p class="meta" id="files" hidden></p>
+  </header>
+  <iframe id="html" sandbox="allow-popups allow-popups-to-escape-sandbox" title="Isi email" hidden></iframe>
+  <pre id="text" tabindex="0" hidden></pre>
+</dialog>
+
+<script nonce="{{NONCE}}">
+  const $ = (id) => document.getElementById(id);
+  const date = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long' });
+  const time = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+  let inbox = null;
+  try { inbox = JSON.parse(localStorage.getItem('inbox')); } catch {}
+  let openId = null;
+
+  function save(value) {
+    inbox = value;
+    try { localStorage.setItem('inbox', JSON.stringify(value)); } catch {}
+  }
+
+  function showError(text) {
+    $('error').textContent = text;
+    $('error').hidden = !text;
+  }
+
+  async function call(method, path, body, token = inbox?.token) {
+    let response;
+    try {
+      response = await fetch('/api' + path, { method, headers: { Authorization: 'Bearer ' + token }, body: body && JSON.stringify(body) });
+    } catch {
+      throw new Error('Tidak bisa terhubung ke server. Cek koneksi internetmu.');
+    }
+    const data = await response.json();
+    if (!response.ok) throw Object.assign(new Error(data.error), { status: response.status });
+    return data;
+  }
+
+  function showInbox() {
+    const [name, domain] = inbox.address.split('@');
+    $('address').replaceChildren(name, document.createElement('wbr'), '@' + domain);
+    $('time').textContent = time.format(inbox.expires);
+    $('date').textContent = date.format(inbox.expires);
+    $('copy').disabled = false;
+  }
+
+  function showList(messages) {
+    $('empty').hidden = messages.length > 0;
+    $('list').hidden = !messages.length;
+    const focused = document.activeElement?.dataset?.id;
+    $('list').replaceChildren(...messages.map((m) => {
+      const button = document.createElement('button');
+      button.dataset.id = m.id;
+      const [subject, sender, received] = ['strong', 'span', 'time'].map((tag) => button.appendChild(document.createElement(tag)));
+      subject.textContent = m.subject;
+      sender.textContent = m.sender;
+      received.textContent = time.format(m.received);
+      button.onclick = () => openMessage(m.id);
+      const item = document.createElement('li');
+      item.append(button);
+      return item;
+    }));
+    if (focused) $('list').querySelector(`[data-id="${focused}"]`)?.focus();
+  }
+
+  async function create(body) {
+    if (!$('list').hidden && !confirm('Alamat lama dan semua emailnya akan dihapus. Lanjut?')) return;
+    showError('');
+    try {
+      const old = inbox?.token;
+      save(await call('POST', '/inbox', body));
+      showInbox();
+      showList([]);
+      if (old) call('DELETE', '/inbox', undefined, old).catch(() => {});
+      return true;
+    } catch (error) { showError(error.message); }
+  }
+
+  async function refresh() {
+    if (!inbox) return create({});
+    const token = inbox.token;
+    try {
+      const { messages } = await call('GET', '/messages');
+      if (token !== inbox.token) return;
+      showInbox();
+      showList(messages);
+      showError('');
+    } catch (error) {
+      if (error.status === 401 && token === inbox.token) { showList([]); await create({}); }
+      else showError(error.message);
+    }
+  }
+
+  async function openMessage(id) {
+    showError('');
+    try {
+      const m = await call('GET', '/messages/' + id);
+      openId = id;
+      $('subject').textContent = m.subject;
+      $('sender').textContent = `Dari ${m.sender}, ${date.format(m.received)} pukul ${time.format(m.received)}`;
+      $('files').textContent = 'Lampiran tidak disimpan: ' + m.attachments;
+      $('files').hidden = !m.attachments;
+      $('html').hidden = !m.html;
+      $('html').srcdoc = m.html && '<base target="_blank">' + m.html;
+      $('text').hidden = !!m.html;
+      $('text').textContent = m.text || '(email ini kosong)';
+      $('reader').showModal();
+    } catch (error) { showError(error.message); }
+  }
+
+  $('copy').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(inbox.address);
+      $('copy').textContent = 'Tersalin';
+      setTimeout(() => { $('copy').textContent = 'Salin alamat'; }, 1500);
+    } catch { getSelection().selectAllChildren($('address')); }
+  };
+  $('random').onclick = () => create({});
+  $('custom').onsubmit = async (event) => {
+    event.preventDefault();
+    const form = event.target;
+    if (await create(Object.fromEntries(new FormData(form)))) form.reset();
+  };
+  $('close').onclick = () => $('reader').close();
+  $('delete').onclick = async () => {
+    try { await call('DELETE', '/messages/' + openId); } catch (error) { showError(error.message); }
+    $('reader').close();
+    refresh();
+  };
+
+  refresh();
+  setInterval(() => { if (!document.hidden) refresh(); }, 10000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+name = "temp-email"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# Semua email ke domain ini masuk ke Worker (catch-all). Ganti domainnya.
+addresses = ["*@domainkamu.com"]
+
+# Opsional: alamat web sendiri. Tanpa ini, web ada di temp-email.<akun>.workers.dev
+# routes = [{ pattern = "mail.domainkamu.com", custom_domain = true }]
+
+[vars]
+DOMAINS = "domainkamu.com" # lebih dari satu: "satu.com,dua.com"
+TTL_HOURS = "24"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "temp-email"
+database_id = "ISI_DARI_WRANGLER_D1_CREATE"
+
+[triggers]
+crons = ["0 * * * *"] # tiap jam: hapus alamat yang sudah kedaluwarsa
